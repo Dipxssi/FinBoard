@@ -9,7 +9,7 @@ interface DashboardState {
   stockData: Record<string, StockData>;
   addWidget: (widget: Omit<Widget, 'id'>) => void;
   removeWidget: (id: string) => void;
-  updateWidget: (id: string, updates: Partial<Widget>) => void; 
+  updateWidget: (id: string, updates: Partial<Widget>) => void;
   reorderWidgets: (widgets: Widget[]) => void;
   toggleTheme: () => void;
   getStockData: (symbol: string) => StockData | undefined;
@@ -34,10 +34,18 @@ export const useDashboardStore = create<DashboardState>()(
           ],
         })),
 
-      removeWidget: (id) =>
+      removeWidget: (id: string) => {
+        console.log('🗑️ Trying to remove widget with ID:', id);
+        const currentWidgets = get().widgets;
+        console.log('📝 Current widgets:', currentWidgets.map(w => ({ id: w.id, title: w.title })));
+
         set((state) => ({
           widgets: state.widgets.filter((widget) => widget.id !== id),
-        })),
+        }));
+
+        const newWidgets = get().widgets;
+        console.log('📝 Widgets after removal:', newWidgets.map(w => ({ id: w.id, title: w.title })));
+      },
 
       updateWidget: (id, updates) =>
         set((state) => ({
@@ -60,7 +68,7 @@ export const useDashboardStore = create<DashboardState>()(
             [symbol]: data,
           },
         })),
-        reorderWidgets: (widgets) =>
+      reorderWidgets: (widgets) =>
         set(() => ({
           widgets,
         })),

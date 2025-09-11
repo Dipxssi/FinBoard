@@ -4,12 +4,14 @@ import { WidgetWrapper } from '@/components/widgets/WidgetWrapper';
 import { FormattedValue } from '@/components/widgets/FormattedValue';
 import { LivePriceWidget } from '@/components/widgets/LivePriceWidget';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useDashboardStore } from '@/store/dashboardStore';
 
 interface WidgetRendererProps {
   widget: Widget;
 }
 
 export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
+  const removeWidget = useDashboardStore((state) => state.removeWidget);
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,8 +119,14 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
     }
   }, [fetchWidgetData, widget.config.refreshInterval]);
 
-  // ✅ Status indicator component
-  const StatusIndicator = () => {
+  // ✅ FIXED: Delete function moved outside StatusIndicator
+  const handleDelete = () => {
+    console.log('🔘 Delete clicked for:', widget.title, 'ID:', widget.id);
+    removeWidget(widget.id);
+  };
+
+  // ✅ FIXED: Clean StatusIndicator without delete button
+  const StatusIndicator: React.FC = () => {
     const statusClass = isOnline && !error ? 'bg-green-400 animate-pulse' : 'bg-yellow-400';
     const statusText = error ? 'CACHED' : 'LIVE';
 
@@ -131,6 +139,33 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
             {lastUpdated.toLocaleTimeString()}
           </span>
         )}
+      </div>
+    );
+  };
+
+  // ✅ FIXED: Widget Header with non-overlapping buttons
+  const WidgetHeader: React.FC<{ title: string }> = ({ title }) => {
+    return (
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-white font-medium pr-4">{title}</h3>
+        
+        {/* ✨ FIXED: Button container with proper spacing */}
+        <div className="flex items-center gap-2">
+          <StatusIndicator />
+
+          {/* Delete button */}
+          <button
+            onClick={handleDelete}
+            className="text-gray-400 hover:text-red-400 p-1 rounded  pr-8
+                       transition-colors hover:bg-red-50 hover:bg-opacity-10 flex-shrink-0"
+            title={`Delete ${title}`}
+            aria-label={`Delete widget ${title}`}
+          >
+            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
       </div>
     );
   };
@@ -174,11 +209,8 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'card':
         return (
           <div className="p-6">
-            {/* ✅ FIXED: Status indicator in header */}
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-medium">{widget.title}</h3>
-              <StatusIndicator />
-            </div>
+            {/* ✅ FIXED: Using new WidgetHeader component */}
+            <WidgetHeader title={widget.title} />
             <div className="space-y-3">
               {selectedFields.slice(0, 4).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);
@@ -213,10 +245,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'table':
         return (
           <div className="p-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-medium">{widget.title}</h3>
-              <StatusIndicator />
-            </div>
+            <WidgetHeader title={widget.title} />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -268,10 +297,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'chart':
         return (
           <div className="p-4">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-medium">{widget.title}</h3>
-              <StatusIndicator />
-            </div>
+            <WidgetHeader title={widget.title} />
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={chartData}>
@@ -322,10 +348,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'performance':
         return (
           <div className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-white font-medium">{widget.title}</h3>
-              <StatusIndicator />
-            </div>
+            <WidgetHeader title={widget.title} />
             <div className="grid grid-cols-2 gap-4">
               {selectedFields.slice(0, 4).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);
@@ -358,10 +381,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       default:
         return (
           <div className="p-6">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-white font-medium">{widget.title}</h3>
-              <StatusIndicator />
-            </div>
+            <WidgetHeader title={widget.title} />
             <div className="space-y-2">
               {selectedFields.slice(0, 3).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);
