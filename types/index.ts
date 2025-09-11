@@ -20,6 +20,8 @@ export interface WidgetConfig {
   symbol?: string;
   timeframe?: 'daily' | 'weekly' | 'monthly';
   chartType?: 'line' | 'candlestick';
+   selectedFields?: string[]; 
+  fieldFormats?: Record<string, string>; 
 }
 
 // API Types
