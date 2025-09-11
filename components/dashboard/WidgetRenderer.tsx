@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react'; // ✅ Add useMemo import
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Widget } from '@/types';
 import { WidgetWrapper } from '@/components/widgets/WidgetWrapper';
 import { FormattedValue } from '@/components/widgets/FormattedValue';
+import { LivePriceWidget } from '@/components/widgets/LivePriceWidget';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 interface WidgetRendererProps {
@@ -12,23 +13,38 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  // ✅ CRITICAL FIX: Move getValueAtPath ABOVE useMemo
-  const getValueAtPath = (obj: any, path: string) => {
+  // ✅ Monitor online status
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // ✅ FIXED: Proper useCallback for functions
+  const getValueAtPath = useCallback((obj: any, path: string) => {
     if (!obj || !path) return undefined;
     return path.split('.').reduce((current, key) => current?.[key], obj);
-  };
+  }, []);
 
-  // ✅ CRITICAL FIX: Move getDisplayValue ABOVE useMemo too
-  const getDisplayValue = (value: any) => {
+  const getDisplayValue = useCallback((value: any) => {
     if (value === null || value === undefined) {
       return 'N/A';
     }
-    
+
     if (typeof value !== 'object') {
       return value;
     }
-    
+
     if (typeof value === 'object') {
       const keys = Object.keys(value);
       if (keys.length === 1) {
@@ -36,65 +52,91 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       }
       return JSON.stringify(value, null, 2);
     }
-    
-    return String(value);
-  };
 
-  // ✅ FIX: Now useMemo can access getValueAtPath since it's defined above
+    return String(value);
+  }, []);
+
+  // ✅ FIXED: useMemo with proper dependencies
   const chartData = useMemo(() => {
-    // Only compute chart data when widget is chart type and has data
     if (!data || !widget.config.selectedFields?.length || widget.type !== 'chart') {
       return [];
     }
-    
+
     const selectedFields = widget.config.selectedFields;
-    const entry: any = { name: 'Current Values' };
-    
-    selectedFields.forEach((fieldPath: string) => {
-      const value = getValueAtPath(data, fieldPath); // ✅ Now this works!
-      const numValue = parseFloat(value) || 0;
-      const fieldName = fieldPath.split('.').pop() || fieldPath;
-      entry[fieldName] = numValue;
-    });
-    
+
     return Array.from({ length: 5 }, (_, index) => {
       const timeEntry: any = { name: `Point ${index + 1}` };
       selectedFields.forEach((fieldPath: string) => {
-        const value = getValueAtPath(data, fieldPath); // ✅ Now this works!
+        const value = getValueAtPath(data, fieldPath);
         const numValue = parseFloat(value) || 0;
         const fieldName = fieldPath.split('.').pop() || fieldPath;
         timeEntry[fieldName] = numValue + (Math.random() - 0.5) * numValue * 0.02;
       });
       return timeEntry;
     });
-  }, [data, widget.config.selectedFields, widget.type]); // ✅ Proper dependencies
+  }, [data, widget.config.selectedFields, widget.type, getValueAtPath]);
 
-  // Fetch data from API
+  // ✅ FIXED: Proper data fetching with status updates
+  const fetchWidgetData = useCallback(async () => {
+    if (!widget.config.apiEndpoint) return;
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      const response = await fetch('/api/test-endpoint', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: widget.config.apiEndpoint }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setData(result.data);
+        setLastUpdated(new Date());
+        console.log('✅ Widget data updated:', widget.title);
+      } else {
+        throw new Error(result.error || 'API request failed');
+      }
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch data';
+      setError(errorMessage);
+      console.error('Widget data fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [widget.config.apiEndpoint, widget.title]);
+
+  // ✅ Effect for data fetching
   useEffect(() => {
     if (widget.config.apiEndpoint) {
       fetchWidgetData();
       const interval = setInterval(fetchWidgetData, widget.config.refreshInterval || 30000);
       return () => clearInterval(interval);
     }
-  }, [widget.config.apiEndpoint, widget.config.refreshInterval]);
+  }, [fetchWidgetData, widget.config.refreshInterval]);
 
-  const fetchWidgetData = async () => {
-    try {
-      setLoading(true);
-      const response = await fetch(widget.config.apiEndpoint!);
-      const result = await response.json();
-      setData(result);
-      setError(null);
-    } catch (err) {
-      setError('Failed to fetch data');
-      console.error('Widget data fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
+  // ✅ Status indicator component
+  const StatusIndicator = () => {
+    const statusClass = isOnline && !error ? 'bg-green-400 animate-pulse' : 'bg-yellow-400';
+    const statusText = error ? 'CACHED' : 'LIVE';
+
+    return (
+      <div className="flex items-center gap-2">
+        <div className={`w-2 h-2 rounded-full ${statusClass}`} />
+        <span className="text-xs text-gray-400">{statusText}</span>
+        {lastUpdated && (
+          <span className="text-xs text-gray-500">
+            {lastUpdated.toLocaleTimeString()}
+          </span>
+        )}
+      </div>
+    );
   };
 
   const renderCustomWidget = () => {
-    if (loading) {
+    if (loading && !data) {
       return (
         <div className="flex items-center justify-center h-32">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-500"></div>
@@ -102,7 +144,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       );
     }
 
-    if (error) {
+    if (!data && error) {
       return (
         <div className="flex items-center justify-center h-32 text-red-400">
           <div className="text-center">
@@ -125,15 +167,23 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
     const fieldFormats = widget.config.fieldFormats || {};
 
     switch (widget.type) {
+      case 'websocket':
+      case 'live':
+        return <LivePriceWidget widget={widget} />;
+
       case 'card':
         return (
           <div className="p-6">
-            <h3 className="text-white font-medium mb-4">{widget.title}</h3>
+            {/* ✅ FIXED: Status indicator in header */}
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-medium">{widget.title}</h3>
+              <StatusIndicator />
+            </div>
             <div className="space-y-3">
-              {selectedFields.slice(0, 4).map((fieldPath: string, index: number) => {
+              {selectedFields.slice(0, 4).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);
                 const displayValue = getDisplayValue(value);
-                
+
                 const format = fieldFormats[fieldPath] || 'raw';
                 const formatterOptions = {
                   type: format as any,
@@ -163,7 +213,10 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'table':
         return (
           <div className="p-4">
-            <h3 className="text-white font-medium mb-4">{widget.title}</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-medium">{widget.title}</h3>
+              <StatusIndicator />
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -213,26 +266,28 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
         );
 
       case 'chart':
-        // ✅ FIXED: Use pre-computed chartData from useMemo above (NO hook call here)
         return (
           <div className="p-4">
-            <h3 className="text-white font-medium mb-4">{widget.title}</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-medium">{widget.title}</h3>
+              <StatusIndicator />
+            </div>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height={250}>
                 <LineChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
-                  <XAxis 
-                    dataKey="name" 
+                  <XAxis
+                    dataKey="name"
                     stroke="#9CA3AF"
                     tick={{ fontSize: 12 }}
                   />
-                  <YAxis 
+                  <YAxis
                     stroke="#9CA3AF"
                     tick={{ fontSize: 12 }}
                   />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: '#1F2937', 
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#1F2937',
                       border: '1px solid #374151',
                       borderRadius: '8px'
                     }}
@@ -241,7 +296,7 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
                   {selectedFields.slice(0, 3).map((fieldPath: string, index: number) => {
                     const colors = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444'];
                     const fieldName = fieldPath.split('.').pop() || fieldPath;
-                    
+
                     return (
                       <Line
                         key={fieldPath}
@@ -267,7 +322,10 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       case 'performance':
         return (
           <div className="p-6">
-            <h3 className="text-white font-medium mb-4">{widget.title}</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-white font-medium">{widget.title}</h3>
+              <StatusIndicator />
+            </div>
             <div className="grid grid-cols-2 gap-4">
               {selectedFields.slice(0, 4).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);
@@ -300,7 +358,10 @@ export const WidgetRenderer: React.FC<WidgetRendererProps> = ({ widget }) => {
       default:
         return (
           <div className="p-6">
-            <h3 className="text-white font-medium mb-3">{widget.title}</h3>
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-white font-medium">{widget.title}</h3>
+              <StatusIndicator />
+            </div>
             <div className="space-y-2">
               {selectedFields.slice(0, 3).map((fieldPath: string) => {
                 const value = getValueAtPath(data, fieldPath);

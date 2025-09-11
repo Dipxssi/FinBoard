@@ -5,7 +5,7 @@ export interface DraggableWidget extends Widget {
 // Widget Types
 export interface Widget {
   id: string;
-  type: 'table' | 'card' | 'chart' | 'performance';
+  type: 'table' | 'card' | 'chart' | 'performance' | 'websocket' | 'live';
   title: string;
   position: { x: number; y: number };
   size: { width: number; height: number };
