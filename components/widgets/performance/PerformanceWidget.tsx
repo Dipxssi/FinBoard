@@ -1,5 +1,5 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, DollarSign, Percent } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { formatPrice, formatPercent, getChangeColor } from '@/lib/utils';
 

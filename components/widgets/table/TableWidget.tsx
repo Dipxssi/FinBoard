@@ -1,7 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Loading } from '@/components/ui/Loading';
 import { useSmartStockData } from '@/hooks/useSmartStockData';
 import { formatPrice, formatChange, formatPercent, formatVolume, getChangeColor } from '@/lib/utils';
 
