@@ -15,22 +15,6 @@ export default function HomePage() {
           >
             Launch Dashboard
           </Link>
-          
-          <div className="flex gap-4 justify-center">
-            <Link 
-              href="/test" 
-              className="text-gray-400 hover:text-white transition-colors"
-            >
-              Phase 2 Tests
-            </Link>
-            
-            <Link 
-              href="/widget-test" 
-              className="text-gray-400 hover:text-white transition-colors"
-            >
-              Widget Tests
-            </Link>
-          </div>
         </div>
       </div>
     </div>
