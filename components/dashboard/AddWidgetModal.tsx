@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { X, Plus, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { X, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { useDashboardStore } from '@/store/dashboardStore';
 import { JsonExplorer } from './JsonExplorer';
 import { FieldPreview } from './FieldPreview';
@@ -13,13 +13,13 @@ interface AddWidgetModalProps {
 
 export const AddWidgetModal: React.FC<AddWidgetModalProps> = ({ isOpen, onClose }) => {
   const { addWidget } = useDashboardStore();
-  const [step, setStep] = useState(1);
 
+  const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     title: '',
     apiEndpoint: '',
     refreshInterval: 30,
-    type: 'card' as 'card' | 'table' | 'chart' | 'performance' // ✅ Removed 'live'
+    type: 'card' as 'card' | 'table' | 'chart' | 'performance' 
   });
 
   const [apiData, setApiData] = useState<any>(null);
@@ -106,7 +106,7 @@ export const AddWidgetModal: React.FC<AddWidgetModalProps> = ({ isOpen, onClose 
     setPreviewField(null);
   };
 
-  // ✅ FIXED: Standard validation for all widget types
+  
   const handleSubmit = useCallback(() => {
     console.log('🔥 ADD WIDGET CLICKED!');
 
@@ -149,7 +149,7 @@ export const AddWidgetModal: React.FC<AddWidgetModalProps> = ({ isOpen, onClose 
     }
   }, [formData, selectedFields, fieldFormats, addWidget, onClose]);
 
-  // ✅ FIXED: Standard validation
+  
   const canProceedToStep2 = Boolean(apiTestResult?.success && apiData);
   const canProceedToStep3 = selectedFields.length > 0;
   const canSubmit = Boolean(
